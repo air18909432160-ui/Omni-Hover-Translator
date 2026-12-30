@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Omni · 翻译偏好设置</title><link rel="stylesheet" href="options.css"></head>
 <body><div class="layout">
 <aside class="sidebar"><div class="brand"><span>O</span><div><strong>OMNI</strong><small>TRANSLATOR</small></div></div><p class="eyebrow">你的阅读，由你定义</p><nav><a href="#general">01　语言与服务</a><a href="#interaction">02　触发与行为</a><a href="#appearance">03　气泡与高亮</a><a href="#reading">04　阅读与朗读</a><a href="#privacy">05　隐私与数据</a></nav><button id="reader" type="button">打开 PDF 阅读器 ↗</button><p class="sidebar-note">Alt + Shift + T<br>启用或暂停悬停翻译<br><small>快捷键可在浏览器扩展快捷键页面修改</small></p></aside>
-<main><div id="runtime-status" role="status" hidden>未在扩展中运行。请从扩展图标打开设置，或在扩展管理页打开选项。</div><header class="page-header"><span class="eyebrow">PREFERENCES / 1.3.1</span><h1>舒服地读，自在地译。</h1><p>语言、停留时间、气泡外观，都按你的习惯来。修改会自动保存，网页与 PDF 共用一套偏好。</p></header>
+<main><div id="runtime-status" role="status" hidden>未在扩展中运行。请从扩展图标打开设置，或在扩展管理页打开选项。</div><header class="page-header"><span class="eyebrow">PREFERENCES / 1.3.2</span><h1>舒服地读，自在地译。</h1><p>语言、停留时间、气泡外观，都按你的习惯来。修改会自动保存，网页与 PDF 共用一套偏好。</p></header>
 <form id="settings">
 <section id="general"><div class="section-title"><span>01</span><div><h2>语言与翻译服务</h2><p>选择文字的来处和去处。</p></div></div>
 <div class="grid"><label>源语言<select id="sourceLang"></select></label><label>目标语言<select id="targetLang"></select></label></div>
@@ -13,7 +13,7 @@
 <button type="button" id="test">保存并测试连接</button><p id="connection-status" role="status"></p>
 </section>
 <section id="interaction"><div class="section-title"><span>02</span><div><h2>触发与行为</h2><p>让翻译在需要时出现。</p></div></div>
-<div class="toggles"><label class="switch"><span>启用翻译<small>总开关，也可通过工具栏快捷面板暂停。</small></span><input id="enabled" type="checkbox"></label><label class="switch"><span>普通网页悬停翻译</span><input id="webEnabled" type="checkbox"></label><label class="switch"><span>PDF 悬停翻译</span><input id="pdfEnabled" type="checkbox"></label><label class="switch"><span>选择文字后翻译<small>选中文字后立即显示并固定气泡，适合长句或手动取词。</small></span><input id="selectionTranslation" type="checkbox"></label></div>
+<div class="toggles"><label class="switch"><span>启用翻译<small>总开关，也可通过工具栏快捷面板暂停。</small></span><input id="enabled" type="checkbox"></label><label class="switch"><span>普通网页悬停翻译</span><input id="webEnabled" type="checkbox"></label><label class="switch"><span>PDF 悬停翻译</span><input id="pdfEnabled" type="checkbox"></label><label class="switch"><span>选择文字后翻译<small>选中文字后显示译文，点击气泡外即可关闭。需要保留时可点“固定气泡”。</small></span><input id="selectionTranslation" type="checkbox"></label></div>
 <div class="grid"><label>悬停等待（秒）<input id="hoverSeconds" type="number" min="0.1" max="5" step="0.1"></label><label>离开后收起（秒）<input id="dismissSeconds" type="number" min="0.1" max="3" step="0.05"></label><label>触发方式<select id="modifier"><option value="none">直接悬停</option><option value="alt">按住 Alt 再悬停</option><option value="ctrl">按住 Ctrl 再悬停</option><option value="shift">按住 Shift 再悬停</option></select></label><label>捕获范围<select id="captureMode"><option value="sentence">当前句子（支持跨行）</option><option value="paragraph">当前段落</option></select></label></div>
 <label>排除网站<textarea id="excludedHosts" rows="3" placeholder="example.com&#10;mail.example.org"></textarea></label><p class="note">每行一个域名，自动包含其子域名；不填写路径。排除网站同时停用悬停与划词翻译。</p>
 </section>

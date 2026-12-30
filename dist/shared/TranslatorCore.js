@@ -41,14 +41,29 @@
       document.addEventListener('keydown', this.onKey);
       document.addEventListener('keydown', this.onReadingKey, true);
       document.documentElement.addEventListener('mouseleave', this.onLeave);
+      this.onPointerDown = event => {
+        if (event.button !== 0 || this.isUIEvent(event)) return;
+        if (!this.pinned && (this.current || this.pending || this.waitingHover || this.selectionTimer)) this.clear();
+        // Some sites preserve their old selection on a click (e.g. preventDefault).
+        // Remember its boundaries so mouseup cannot reopen a dismissed bubble.
+        const selection = this.config.selectionTranslation ? getSelection() : null;
+        this.selectionBeforePress = selection?.rangeCount && !selection.isCollapsed
+          ? selection.getRangeAt(0).cloneRange() : null;
+      };
       this.onSelection = event => {
-        if (event.button !== 0 || this.isUIEvent(event) || !this.config.selectionTranslation) return;
-        setTimeout(async () => {
+        const previous = this.selectionBeforePress;
+        this.selectionBeforePress = null;
+        if (event.button !== 0 || this.isUIEvent(event) || !this.config.selectionTranslation || getSelection()?.isCollapsed) return;
+        clearTimeout(this.selectionTimer);
+        const timer = this.selectionTimer = setTimeout(async () => {
           if (!this.settingsReady) await this.refreshSettings();
-          if (this.settingsReady && this.config.selectionTranslation) this.translateSelection();
+          if (this.selectionTimer !== timer) return;
+          this.selectionTimer = null;
+          if (this.settingsReady && this.config.selectionTranslation) this.translateSelection(previous);
         }, 0);
       };
-      document.addEventListener('mouseup', this.onSelection);
+      document.addEventListener('pointerdown', this.onPointerDown, true);
+      document.addEventListener('mouseup', this.onSelection, true);
       this.onModifierUp = event => {
         if (this.config.modifier !== 'none' && event.key.toLowerCase() === ({ ctrl: 'control', alt: 'alt', shift: 'shift' }[this.config.modifier])) this.scheduleDismiss();
       };
@@ -81,9 +96,12 @@
       this.config = next; this.settingsReady = true;
       this.settingsEpoch = (this.settingsEpoch || 0) + 1;
       if (changed) {
-        this.clear();
+        if (current || this.pending) this.clear();
         if (!next.keyboardReading) this.readingCursor = null;
-        if (current?.range.startContainer.isConnected && this.allowed() && (!current.keyboard || next.keyboardReading)) this.show({ ...current, pinned });
+        if (current?.range.startContainer.isConnected && this.allowed() &&
+            (!current.keyboard || next.keyboardReading) && (!current.selection || next.selectionTranslation)) {
+          this.show({ ...current, pinned });
+        }
       }
       if (changed || first) this.onConfig?.(this.config);
       this.waitingHover = null;
@@ -118,7 +136,7 @@
     }
 
     canHover(event) {
-      return this.allowed() && (this.config.modifier === 'none' || event?.[`${this.config.modifier}Key`]);
+      return !event?.buttons && this.allowed() && (this.config.modifier === 'none' || event?.[`${this.config.modifier}Key`]);
     }
 
     navigationCandidates() {
@@ -218,26 +236,28 @@
       }
     }
 
-    translateSelection() {
+    translateSelection(previous) {
       if (!this.allowed() || document.activeElement?.matches('input,textarea,[contenteditable]:not([contenteditable="false"])')) return;
       const selection = getSelection();
       if (!selection?.rangeCount || selection.isCollapsed) return;
       const range = selection.getRangeAt(0).cloneRange();
+      if (previous && previous.startContainer === range.startContainer && previous.startOffset === range.startOffset &&
+          previous.endContainer === range.endContainer && previous.endOffset === range.endOffset) return;
       const element = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
       if (!element || element.closest('[data-oht-ui],input,textarea,[contenteditable]:not([contenteditable="false"])')) return;
       const text = selection.toString().replace(/\s+/g, ' ').trim();
       if (!text || text.length > 2500) return;
-      this.clear(); this.show({ text, root: element, start: range.startOffset, end: range.endOffset, range, pinned: true });
+      this.clear(); this.show({ text, root: element, start: range.startOffset, end: range.endOffset, range, selection: true });
     }
 
     hover(candidate, event) {
+      if (event?.buttons || this.pinned || this.current?.selection) return;
       const previousPointer = this.pointerPosition;
       if (event?.type === 'mousemove') this.pointerPosition = { x: event.clientX, y: event.clientY };
       if (!this.settingsReady) {
         this.waitingHover = candidate ? { candidate, event: { altKey: event?.altKey, ctrlKey: event?.ctrlKey, shiftKey: event?.shiftKey } } : null;
         this.connectSettings(); void this.refreshSettings(); return;
       }
-      if (this.pinned) return;
       if (this.current?.keyboard) {
         // Scrolling can fire mouseover under a stationary pointer. Only an actual
         // pointer movement hands control back from keyboard reading to hovering.
@@ -268,7 +288,7 @@
     isUIEvent(event) { return this.host && event.composedPath().includes(this.host); }
 
     scheduleDismiss() {
-      if (this.pinned || this.current?.keyboard) return;
+      if (this.pinned || this.current?.keyboard || this.current?.selection) return;
       clearTimeout(this.hoverTimer);
       this.pending = null;
       // Allow the pointer to cross the gap from the sentence to its popup.
@@ -435,6 +455,9 @@
 
     clear() {
       clearTimeout(this.hoverTimer); clearTimeout(this.dismissTimer);
+      clearTimeout(this.selectionTimer);
+      this.selectionTimer = null;
+      this.selectionBeforePress = null;
       this.dismissTimer = null;
       this.pending = null; this.current = null; this.translation = '';
       this.pinned = false;
@@ -456,7 +479,8 @@
       document.removeEventListener('keydown', this.onKey);
       document.removeEventListener('keydown', this.onReadingKey, true);
       document.documentElement.removeEventListener('mouseleave', this.onLeave);
-      document.removeEventListener('mouseup', this.onSelection);
+      document.removeEventListener('pointerdown', this.onPointerDown, true);
+      document.removeEventListener('mouseup', this.onSelection, true);
       document.removeEventListener('keyup', this.onModifierUp);
       this.settingsPort?.disconnect();
       document.removeEventListener('visibilitychange', this.onVisible);

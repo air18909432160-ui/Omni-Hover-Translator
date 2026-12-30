@@ -2,13 +2,13 @@
 
 在网页和 PDF 上悬停翻译，也能用键盘逐句阅读。面向 Microsoft Edge / Chrome 的 Manifest V3 扩展。
 
-**当前版本：1.3.1。普通用户无需安装 Node.js。需要自己的 DeepL API Key 或可用的 LibreTranslate 服务。当前未上架 Edge 扩展商店，采用“加载解压缩的扩展”安装。**
+**当前版本：1.3.2。普通用户无需安装 Node.js。需要自己的 DeepL API Key 或可用的 LibreTranslate 服务。当前未上架 Edge 扩展商店，采用“加载解压缩的扩展”安装。**
 
 ![Omni PDF 暖纸阅读与翻译](previews/reader-comfort.png)
 
 ## 在 Edge 安装
 
-1. 打开本仓库的 **Releases**，下载附件 `Omni-Hover-Translator-1.3.1-Edge.zip`。解压到准备长期保留的文件夹，例如 `D:\Apps\OmniHoverTranslator`。
+1. [下载 Edge 安装包 v1.3.2](https://github.com/air18909432160-ui/Omni-Hover-Translator/releases/download/v1.3.2/Omni-Hover-Translator-1.3.2-Edge.zip)，解压到准备长期保留的文件夹，例如 `D:\Apps\OmniHoverTranslator`。[查看最新发布](https://github.com/air18909432160-ui/Omni-Hover-Translator/releases/latest)
 2. 在 Edge **地址栏**输入 `edge://extensions` 并回车。开启左侧或页面上的 **开发人员模式**；窗口太窄时先展开左上角菜单。
 3. 点击 **加载解压缩的扩展 / 加载已解压的扩展程序**，选择解压后**直接包含 `manifest.json` 的文件夹**，不要选择 ZIP 文件。
 4. 点击工具栏的扩展图标，在 Omni 旁选择“在工具栏中显示”。打开 Omni → **完整设置**，按下节配置翻译服务。
@@ -37,7 +37,8 @@
 | 场景 | 操作 |
 | --- | --- |
 | 网页翻译 | 鼠标停在文字上，默认 0.2 秒触发；支持跨行句子和划词翻译 |
-| 关闭气泡 | 悬停气泡移出后自动收起；`Esc` 随时关闭。手动固定或划词气泡需要取消固定 / 关闭 |
+| 划词翻译 | 网页和内置 PDF 阅读器里，拖选文字后松开鼠标即可翻译。移开鼠标仍能阅读，点击气泡外即可关闭 |
+| 关闭气泡 | 悬停气泡移出后自动收起。点“固定气泡”后，点击空白处也会保留。按 `Esc` 或点 × 可随时关闭 |
 | 不动鼠标读论文 | 设置 → 阅读与朗读 → 开启“键盘逐句阅读”；`Alt+J` 下一句，`Alt+K` 上一句；自动将当前句子滚入视野，输入框内不会触发 |
 | 从键盘切回鼠标 | 实际移动鼠标后恢复悬停，移出后按设置延时收起；只用键盘时气泡保留供阅读，下一句会替换当前气泡 |
 | PDF 翻译 | 默认接管 HTTP(S) `.pdf` 链接；也可 Omni → PDF 阅读器 → 打开文件 / 打开链接。翻译需要在 **Omni 阅读器** 中进行 |

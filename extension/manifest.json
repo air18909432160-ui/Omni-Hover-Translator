@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Omni-Hover-Translator",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "description": "网页与 PDF 共用的英文悬停翻译、高亮与朗读。",
   "minimum_chrome_version": "150",
   "permissions": ["storage", "declarativeNetRequest", "contextMenus"],

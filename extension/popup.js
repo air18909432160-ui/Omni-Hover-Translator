@@ -1,11 +1,24 @@
 ﻿const { defaults, sanitize, languages } = OmniHover.settings;
 const $ = id => document.getElementById(id);
 let config = sanitize(await chrome.storage.local.get(defaults)), translation = '', port, requestSettings;
+const emptyResult = $('result').textContent;
+function resetTranslation(message = emptyResult) {
+  const previous = port;
+  port = null; requestSettings = null;
+  previous?.disconnect();
+  translation = '';
+  $('translate').disabled = false;
+  $('copy').disabled = true;
+  $('result').textContent = message;
+  $('status').textContent = '';
+}
+$('text').addEventListener('input', () => resetTranslation());
 for (const id of ['sourceLang', 'targetLang']) {
   if (id === 'sourceLang') $(id).add(new Option('自动检测', 'auto'));
   languages.forEach(([code, name]) => $(id).add(new Option(name, code)));
   $(id).value = config[id];
   $(id).addEventListener('change', async () => {
+    resetTranslation();
     await chrome.storage.local.set({ [id]: $(id).value });
     $('status').textContent = '语言已同步到网页和 PDF。';
   });
@@ -17,13 +30,13 @@ $('options').addEventListener('click', () => chrome.runtime.openOptionsPage());
 $('reader').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('pdf-viewer.html') }));
 $('swap').addEventListener('click', async () => {
   if ($('sourceLang').value === 'auto') { $('status').textContent = '请先选择具体源语言。'; return; }
+  resetTranslation();
   const previous = $('sourceLang').value; $('sourceLang').value = $('targetLang').value; $('targetLang').value = previous;
   await chrome.storage.local.set({ sourceLang: $('sourceLang').value, targetLang: $('targetLang').value });
   $('status').textContent = '语言已交换并保存。';
 });
 $('quick-form').addEventListener('submit', event => {
-  event.preventDefault(); port?.disconnect(); translation = ''; $('copy').disabled = true;
-  $('result').textContent = '正在翻译…'; $('translate').disabled = true;
+  event.preventDefault(); resetTranslation('正在翻译…'); $('translate').disabled = true;
   const request = chrome.runtime.connect({ name: 'oht-translation' }); port = request;
   requestSettings = { sourceLang: $('sourceLang').value, targetLang: $('targetLang').value, provider: config.provider };
   request.onMessage.addListener(response => {
@@ -52,7 +65,10 @@ async function showHistory() {
     const source = document.createElement('span'); source.textContent = item.text;
     const target = document.createElement('span'); target.textContent = item.translation;
     button.append(source, target);
-    button.addEventListener('click', () => { $('text').value = item.text; translation = item.translation; $('result').textContent = item.translation; $('copy').disabled = false; });
+    button.addEventListener('click', () => {
+      resetTranslation(item.translation);
+      $('text').value = item.text; translation = item.translation; $('copy').disabled = false;
+    });
     container.append(button);
   }
 }
@@ -70,9 +86,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
   config = sanitize({ ...config, ...Object.fromEntries(Object.entries(changes).map(([key, value]) => [key, value.newValue])) });
   $('provider-label').textContent = ({ 'deepl-free': 'DeepL Free', 'deepl-pro': 'DeepL Pro', libre: 'LibreTranslate' })[config.provider];
-  if (port && (['sourceLang', 'targetLang', 'provider'].some(key => changes[key] && changes[key].newValue !== requestSettings[key]) || changes.apiKey || changes.libreKey || changes.libreUrl)) {
-    const previous = port; port = null; previous.disconnect();
-    $('translate').disabled = false; $('result').textContent = '配置已更新，请重新翻译。';
+  if ((port || translation) && (['sourceLang', 'targetLang', 'provider'].some(key => changes[key] && changes[key].newValue !== requestSettings?.[key]) || changes.apiKey || changes.libreKey || changes.libreUrl)) {
+    resetTranslation('配置已更新，请重新翻译。');
   }
   if (changes.enabled) $('enabled').checked = changes.enabled.newValue;
   for (const key of ['sourceLang', 'targetLang']) if (changes[key]) $(key).value = changes[key].newValue;

@@ -200,18 +200,24 @@ test('brief hover makes no API request; dismiss aborts pending work and keeps Ke
   await page.close();
 });
 
-async function hoverWord(page, selector, word) {
-  const point = await page.locator(selector).evaluate((element, word) => {
+async function wordBox(page, selector, word) {
+  return page.locator(selector).evaluate((element, word) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const offset = walker.currentNode.data.indexOf(word);
       if (offset < 0) continue;
       const range = document.createRange(); range.setStart(walker.currentNode, offset); range.setEnd(walker.currentNode, offset + 1);
-      const box = range.getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      const box = range.getBoundingClientRect();
+      range.setEnd(walker.currentNode, offset + word.length);
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2, left: box.left, right: range.getBoundingClientRect().right };
     }
     throw new Error(`Missing word ${word}`);
   }, word);
-  await page.mouse.move(point.x, point.y);
+}
+
+async function hoverWord(page, selector, word) {
+  const { x, y } = await wordBox(page, selector, word);
+  await page.mouse.move(x, y);
 }
 
 test('web sentences cross wrapped lines, BR, source newlines and simple line containers', async () => {
@@ -371,6 +377,87 @@ test('modifier trigger, pinning, pause and excluded sites take effect live', asy
   await page.close();
 });
 
+async function dragWord(page, selector, word, pause = 0) {
+  const { left, right, y } = await wordBox(page, selector, word);
+  await page.mouse.move(left + 1, y);
+  await page.mouse.down();
+  await page.mouse.move(right - 1, y, { steps: 4 });
+  if (pause) {
+    await page.waitForTimeout(pause);
+    await expect(page.locator('[data-oht-ui]')).toHaveCount(0, { timeout: 500 });
+  }
+  await page.mouse.up();
+  await expect(page.locator('[data-oht-ui] .source')).toHaveText(word);
+}
+
+for (const pdf of [false, true]) {
+  test(`selection on ${pdf ? 'PDF' : 'web'} stays readable until an outside click, then clears the highlight`, async () => {
+    const page = await context.newPage();
+    await page.goto(pdf ? `chrome-extension://${extensionId}/pdf-viewer.html#url=${origin}/sample.pdf` : origin);
+    const selector = pdf ? '.pdf-page[data-page="1"] .textLayer' : '#text';
+    if (pdf) await expect(page.locator('.textLayer span').first()).toBeVisible();
+    await dragWord(page, selector, 'First');
+    await expect(page.locator('[data-oht-ui] .target')).toHaveText('这是测试译文。');
+    await page.mouse.move(1150, 750);
+    await page.waitForTimeout(350);
+    await expect(page.locator('[data-oht-ui] .source')).toHaveText('First');
+    await page.mouse.click(1150, 750);
+    await expect(page.locator('[data-oht-ui]')).toHaveCount(0, { timeout: 1000 });
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => CSS.highlights.size)).toBe(0);
+    await hoverWord(page, selector, 'First');
+    await expect(page.locator('[data-oht-ui] .source')).toHaveText(pdf ? 'First PDF sentence.' : 'First English sentence.');
+    await page.close();
+  });
+}
+
+test('selection drag skips hover requests and outside click cancels a slow translation', async () => {
+  const page = await context.newPage(); await page.goto(origin);
+  const initial = await worker.evaluate(() => [testCalls.length, testAborts]);
+  await dragWord(page, '#slow', 'Slow', 350);
+  await expect.poll(() => worker.evaluate(() => testCalls.length)).toBe(initial[0] + 1);
+  expect(await worker.evaluate(() => testCalls.at(-1))).toBe('Slow');
+  await page.mouse.click(1150, 750);
+  await expect.poll(() => worker.evaluate(() => testAborts)).toBe(initial[1] + 1);
+  await expect(page.locator('[data-oht-ui]')).toHaveCount(0);
+  await page.close();
+});
+
+test('selection actions keep the bubble open, manual pin survives an outside click and unpin restores dismissal', async () => {
+  const page = await context.newPage(); await page.goto(origin);
+  await dragWord(page, '#text', 'First');
+  const ui = page.locator('[data-oht-ui]');
+  await ui.getByRole('button', { name: '复制译文' }).click();
+  await expect(ui.getByRole('button', { name: '已复制' })).toBeVisible();
+  await ui.getByRole('combobox').selectOption('large');
+  await expect(ui.locator('.panel')).toHaveCSS('width', '552px');
+  await ui.getByRole('button', { name: '固定气泡', exact: true }).click();
+  await page.mouse.click(1150, 750);
+  await expect(ui.getByRole('button', { name: '取消固定' })).toHaveAttribute('aria-pressed', 'true');
+  await ui.getByRole('button', { name: '取消固定' }).click();
+  await page.mouse.click(1150, 750);
+  await expect(ui).toHaveCount(0);
+  await page.close();
+});
+
+test('selection can be replaced, dismissed even when the site keeps the range, and disabled live', async () => {
+  const page = await context.newPage(); await page.goto(origin);
+  await dragWord(page, '#text', 'First');
+  await dragWord(page, '#text', 'Second');
+  await page.evaluate(() => {
+    document.addEventListener('mousedown', event => event.preventDefault(), { once: true });
+    document.addEventListener('pointerdown', event => event.stopPropagation(), { once: true });
+  });
+  await page.mouse.click(1150, 750);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => getSelection().toString())).toBe('Second');
+  await expect(page.locator('[data-oht-ui]')).toHaveCount(0);
+  await dragWord(page, '#text', 'First');
+  await worker.evaluate(() => chrome.storage.local.set({ selectionTranslation: false }));
+  await expect(page.locator('[data-oht-ui]')).toHaveCount(0);
+  await page.close();
+});
+
 test('selection translation and paragraph mode capture the intended range', async () => {
   const page = await context.newPage(); await page.goto(`${origin}/multiline`);
   await page.evaluate(() => {
@@ -379,7 +466,7 @@ test('selection translation and paragraph mode capture the intended range', asyn
     document.querySelector('#paragraph').dispatchEvent(new MouseEvent('mouseup', { bubbles: true, button: 0 }));
   });
   await expect(page.locator('[data-oht-ui] .source')).toHaveText('Another paragraph remains separate.');
-  await expect(page.getByRole('button', { name: '取消固定' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '固定气泡', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('Escape');
   await worker.evaluate(() => chrome.storage.local.set({ captureMode: 'paragraph', highlightEnabled: false, showOriginal: false }));
   await page.evaluate(() => getSelection().removeAllRanges());
@@ -411,6 +498,33 @@ test('quick translation, cache languages, Libre service and optional local histo
   await page.locator('#history-toggle').click(); await expect(page.locator('.history-item')).toHaveCount(1);
   await page.locator('#clear-history').click(); await expect(page.locator('#history-items')).toContainText('默认关闭');
   await page.screenshot({ path: 'test-results/quick-translate.png' });
+  await page.close();
+});
+
+test('editing quick translation clears a stale result and selecting history cancels a pending request', async () => {
+  const page = await context.newPage(); await page.goto(`chrome-extension://${extensionId}/popup.html`);
+  await page.locator('#text').fill('One quick translation.');
+  await page.locator('#translate').click();
+  await expect(page.locator('#result')).toHaveText('这是测试译文。');
+  await page.locator('#text').fill('Slow reply in quick translation.');
+  await expect(page.locator('#copy')).toBeDisabled({ timeout: 1000 });
+  await expect(page.locator('#result')).not.toHaveText('这是测试译文。');
+  await worker.evaluate(() => chrome.storage.local.set({
+    historyEnabled: true, translationHistory: [{ text: 'Saved', translation: '已保存' }]
+  }));
+  await page.locator('#history-toggle').click();
+  await expect(page.locator('.history-item')).toHaveCount(1);
+  const aborts = await worker.evaluate(() => testAborts);
+  await page.locator('#translate').click();
+  await expect.poll(() => worker.evaluate(() => testCalls.at(-1))).toBe('Slow reply in quick translation.');
+  await page.locator('.history-item').click();
+  await expect.poll(() => worker.evaluate(() => testAborts)).toBe(aborts + 1);
+  await expect(page.locator('#translate')).toBeEnabled();
+  await expect(page.locator('#text')).toHaveValue('Saved');
+  await expect(page.locator('#result')).toHaveText('已保存');
+  await expect(page.locator('#copy')).toBeEnabled();
+  await page.locator('#targetLang').selectOption('JA');
+  await expect(page.locator('#copy')).toBeDisabled();
   await page.close();
 });
 

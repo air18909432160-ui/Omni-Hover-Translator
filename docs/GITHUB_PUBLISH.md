@@ -7,7 +7,7 @@
 1. 安装并打开 https://desktop.github.com/ ，选择 Sign in to GitHub，在浏览器登录自己的账号后完成授权。
 2. GitHub Desktop → File → Add local repository → Choose，选择本项目的 `github-upload` 文件夹。
 3. 若提示“不是 Git 仓库”，点击提示里的 **create a repository here**。本次整理的目录已初始化为本地仓库，正常可直接添加。
-4. 左下角 Summary 填 `Initial release 1.3.1`，点击 **Commit to main**。首次提交若要求姓名和邮箱，使用自己的 GitHub 提交身份，可在 GitHub 邮箱设置中找到 noreply 邮箱。
+4. 左下角 Summary 填 `Initial release 1.3.2`，点击 **Commit to main**。首次提交若要求姓名和邮箱，使用自己的 GitHub 提交身份，可在 GitHub 邮箱设置中找到 noreply 邮箱。
 5. 点击顶部 **Publish repository**。Name 改为 `Omni-Hover-Translator`；希望别人能公开下载，就取消 **Keep this code private**。确认账号和可见性后点击 Publish repository。
 6. 点击 **View on GitHub**，检查仓库首页能显示中文安装说明，且根目录有 `dist/manifest.json` 和 `dist/vendor/pdf.worker.mjs`。
 
@@ -16,9 +16,9 @@
 ## 给别人提供直接下载的安装包
 
 1. 在仓库页右侧 Releases → **Create a new release**。
-2. Tag 选 `v1.3.1`，目标分支选 `main`；标题填 `Omni Hover Translator 1.3.1`。
-3. 复制 `docs/RELEASE_v1.3.1.md` 的内容到正文。
-4. 在附件区上传 `release-assets/Omni-Hover-Translator-1.3.1-Edge.zip` 和对应 `.zip.sha256` 文件。
+2. Tag 选 `v1.3.2`，目标分支选 `main`；标题填 `Omni Hover Translator 1.3.2`。
+3. 复制 `docs/RELEASE_v1.3.2.md` 的内容到正文。
+4. 在附件区上传 `release-assets/Omni-Hover-Translator-1.3.2-Edge.zip` 和对应 `.zip.sha256` 文件。
 5. 点击 **Publish release**。把仓库地址或 Releases 页面地址发给别人。
 
 GitHub 自动生成的 Source code ZIP 不能替代专用安装附件；两种 ZIP 的安装路径在 README 中都有说明。
